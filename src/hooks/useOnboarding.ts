@@ -27,17 +27,19 @@ export const useOnboarding = () => {
 
     checkOnboarding();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+    // Never await Supabase calls inside onAuthStateChange: it holds the auth lock and
+    // stalls every other request (comments, reactions) until it resolves. Defer instead.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" && session?.user) {
-        const { data } = await supabase
-          .from("user_onboarding")
-          .select("id")
-          .eq("user_id", session.user.id)
-          .maybeSingle();
-
-        if (!data) {
-          setShowOnboarding(true);
-        }
+        const userId = session.user.id;
+        setTimeout(async () => {
+          const { data } = await supabase
+            .from("user_onboarding")
+            .select("id")
+            .eq("user_id", userId)
+            .maybeSingle();
+          if (!data) setShowOnboarding(true);
+        }, 0);
       }
     });
 

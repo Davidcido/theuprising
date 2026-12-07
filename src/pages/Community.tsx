@@ -1478,6 +1478,19 @@ const Community = () => {
     return result;
   }, [reactions]);
 
+  // Stable handler proxies so memoized PostCards don't all re-render on every keystroke/state change
+  const postHandlersRef = useRef<Record<string, (...args: any[]) => any>>({});
+  postHandlersRef.current = { toggleLike, toggleReaction, toggleComments, sharePost, reportPost, addComment, addReply, handleCommentDelete, handleCommentUpdate, toggleCommentReaction, toggleBookmark, handleDeletePost, handleEditPost };
+  const postHandlers = useMemo(() => {
+    const out: Record<string, (...args: any[]) => any> = {};
+    for (const k of ["toggleLike", "toggleReaction", "toggleComments", "sharePost", "reportPost", "addComment", "addReply", "handleCommentDelete", "handleCommentUpdate", "toggleCommentReaction", "toggleBookmark", "handleDeletePost", "handleEditPost"]) out[k] = (...args: any[]) => postHandlersRef.current[k](...args);
+    return out as any;
+  }, []);
+
+  const handleCommentInputChange = useCallback((pid: string, val: string) => {
+    setCommentInputs(prev => ({ ...prev, [pid]: val }));
+  }, []);
+
   const getCommentReactionCounts = useMemo(() => {
     const result: Record<string, Record<string, number>> = {};
     for (const [commentId, rxns] of Object.entries(commentReactions)) {
@@ -1490,8 +1503,8 @@ const Community = () => {
   }, [commentReactions]);
 
   return (
-    <div className="min-h-screen py-12 pb-24">
-      <div className="container mx-auto px-4 max-w-2xl">
+    <div className="min-h-screen py-8 sm:py-12 pb-24 overflow-x-clip">
+      <div className="w-full mx-auto px-3 sm:px-4 max-w-2xl">
         {/* Header */}
         <div className="text-center mb-6">
           <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="flex justify-center mb-4">
@@ -1737,7 +1750,7 @@ const Community = () => {
             {/* Virtual feed spacer top */}
             {topSpacer > 0 && <div style={{ height: topSpacer }} aria-hidden />}
 
-            <AnimatePresence mode="popLayout">
+            <AnimatePresence initial={false}>
               {visiblePosts.map((post, idx) => (
                 <PostViewObserver key={post.id} postId={post.id} onView={trackView}>
                   <PostCard
@@ -1754,25 +1767,25 @@ const Community = () => {
                     reportMenuPost={reportMenuPost}
                     commentReactionCounts={getCommentReactionCounts}
                     myCommentReactions={myCommentReactions}
-                    onToggleLike={toggleLike}
-                    onToggleReaction={toggleReaction}
-                    onToggleComments={toggleComments}
-                    onShare={sharePost}
-                    onRepost={(p) => setRepostDialogPost(p)}
-                    onReport={reportPost}
+                    onToggleLike={postHandlers.toggleLike}
+                    onToggleReaction={postHandlers.toggleReaction}
+                    onToggleComments={postHandlers.toggleComments}
+                    onShare={postHandlers.sharePost}
+                    onRepost={setRepostDialogPost}
+                    onReport={postHandlers.reportPost}
                     onSetReportMenu={setReportMenuPost}
-                    onCommentInputChange={(pid, val) => setCommentInputs(prev => ({ ...prev, [pid]: val }))}
-                    onAddComment={addComment}
-                    onAddReply={addReply}
-                    onCommentDelete={handleCommentDelete}
-                    onCommentUpdate={handleCommentUpdate}
+                    onCommentInputChange={handleCommentInputChange}
+                    onAddComment={postHandlers.addComment}
+                    onAddReply={postHandlers.addReply}
+                    onCommentDelete={postHandlers.handleCommentDelete}
+                    onCommentUpdate={postHandlers.handleCommentUpdate}
                     onNavigate={navigate}
-                    onToggleCommentReaction={toggleCommentReaction}
+                    onToggleCommentReaction={postHandlers.toggleCommentReaction}
                     isBookmarked={isBookmarked(post.id)}
-                    onToggleBookmark={toggleBookmark}
+                    onToggleBookmark={postHandlers.toggleBookmark}
                     isOwnPost={!!(post.author_id && (post.author_id === currentUser?.id || post.author_id === authUser?.id))}
-                    onDeletePost={handleDeletePost}
-                    onEditPost={handleEditPost}
+                    onDeletePost={postHandlers.handleDeletePost}
+                    onEditPost={postHandlers.handleEditPost}
                   />
                 </PostViewObserver>
               ))}

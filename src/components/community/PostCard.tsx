@@ -222,12 +222,11 @@ const PostCard = ({
   return (
     <>
       <motion.div
-        layout
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: post._optimistic ? 0.7 : 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className={`rounded-2xl overflow-hidden backdrop-blur-xl border border-white/8 transition-all hover:border-white/15 shadow-lg shadow-black/10 ${post._optimistic ? "animate-pulse" : ""} ${hasMedia ? "" : "p-5"}`}
-        style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.015) 100%)" }}
+        className={`rounded-2xl overflow-hidden border border-white/8 transition-colors hover:border-white/15 shadow-lg shadow-black/10 [contain:layout_paint] ${post._optimistic ? "animate-pulse" : ""} ${hasMedia ? "" : "p-5"}`}
+        style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.025) 100%)" }}
       >
         {/* Optimistic indicator */}
         {post._optimistic && (
@@ -585,7 +584,7 @@ const PostCard = ({
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <div className={`mt-4 pt-3 border-t border-white/5 space-y-2.5 ${hasMedia ? "px-5" : ""}`}>
+              <div className={`mt-4 pt-3 border-t border-white/5 space-y-3.5 ${hasMedia ? "px-4 sm:px-5" : ""}`}>
                 {postComments.filter(c => !c.parent_comment_id).map((c) => (
                   <CommentCard
                     key={c.id}
@@ -629,7 +628,7 @@ const PostCard = ({
                       }}
                       placeholder="Write a comment..."
                       rows={1}
-                      className="flex-1 rounded-xl bg-white/5 border border-white/10 px-4 py-2 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-emerald-500/40 resize-none overflow-hidden"
+                      className="flex-1 min-w-0 rounded-xl bg-white/5 border border-white/10 px-3.5 py-2 text-base sm:text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-emerald-500/40 resize-none overflow-hidden"
                       style={{ minHeight: "32px" }}
                     />
                     <button

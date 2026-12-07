@@ -101,11 +101,9 @@ const CommentCard = ({
 
   const handleReplySubmit = () => {
     if (!replyContent.trim()) return;
-    console.log("[CommentCard][reply] submit", { commentId: comment.id, parentCommentId: comment.id });
     onReply(comment.post_id, replyContent.trim(), comment.id, comment.author_id);
     setReplyContent(`@${comment.anonymous_name} `);
     setShowReplies(true);
-    console.log("[CommentCard][reply] input reset", { commentId: comment.id });
     // Keep replying=true so user can send multiple replies
   };
 
@@ -116,22 +114,12 @@ const CommentCard = ({
 
   const directReplies = allComments.filter(c => c.parent_comment_id === comment.id);
 
-  // Thread line + consistent left padding instead of cumulative margin-left
-  const threadPadding = depth > 0 ? 16 : 0; // flat 16px for ALL nested levels (no stacking)
+  const isCompanion = isAICompanion(comment.anonymous_name);
 
+  // Replies are rendered inside the parent's content column, so indentation comes
+  // from the avatar column once per level — no extra padding stacking on mobile.
   return (
-    <div
-      className="relative w-full"
-      style={{ paddingLeft: `${threadPadding}px` }}
-    >
-      {/* Vertical thread line for nested comments */}
-      {depth > 0 && (
-        <div
-          className="absolute top-0 bottom-0 w-px bg-white/10"
-          style={{ left: `${threadPadding - 8}px` }}
-        />
-      )}
-
+    <div className="relative w-full min-w-0">
       <div className="flex gap-2.5 group relative w-full min-w-0">
         {(() => {
           const companionData = isAICompanion(comment.anonymous_name) ? getCompanionAvatar(comment.anonymous_name) : null;
@@ -150,8 +138,7 @@ const CommentCard = ({
         })()}
         <div className="flex-1 min-w-0">
           <div
-            className="px-3 py-2.5 rounded-xl"
-            style={{ background: "#1F6B45", boxShadow: "0 1px 4px rgba(0,0,0,0.15)" }}
+            className={`px-3 py-2 rounded-2xl rounded-tl-md border ${isCompanion ? "bg-emerald-400/[0.07] border-emerald-300/15" : "bg-white/[0.06] border-white/[0.08]"}`}
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -161,13 +148,19 @@ const CommentCard = ({
                 >
                   {comment.anonymous_name}
                 </span>
+                {isCompanion && (
+                  <span className="shrink-0 text-[9px] font-medium uppercase tracking-wider text-amber-300/80 border border-amber-300/25 rounded-full px-1.5 py-px leading-none">
+                    Companion
+                  </span>
+                )}
                 <span className="text-[10px] text-white/40 shrink-0">{formatTime(comment.created_at)}</span>
               </div>
 
               <div className="relative shrink-0">
                 <button
                   onClick={() => setMenuOpen(!menuOpen)}
-                  className="p-1 rounded-full hover:bg-white/10 transition-colors opacity-0 group-hover:opacity-100"
+                  aria-label="Comment options"
+                  className="p-1 -mr-1 rounded-full hover:bg-white/10 transition-colors sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                 >
                   <MoreHorizontal className="w-3.5 h-3.5 text-white/50" />
                 </button>
@@ -224,7 +217,7 @@ const CommentCard = ({
               </div>
             ) : (
               <>
-                <p className="text-xs text-white/85 mt-1 break-words leading-relaxed">{comment.content}</p>
+                <p className="text-[13px] text-white/85 mt-0.5 break-words whitespace-pre-wrap leading-relaxed">{comment.content}</p>
                 {comment.media_url && (
                   <div className="mt-2">
                     <MediaGallery mediaUrls={[comment.media_url]} compact />
@@ -244,17 +237,17 @@ const CommentCard = ({
 
           {/* Reply button */}
           {communityOpen && !editing && canReply && (
-            <div className="flex items-center gap-3 mt-1 ml-1">
+            <div className="flex items-center gap-4 mt-1 pl-1">
               <button
                 onClick={startReply}
-                className="flex items-center gap-1 text-[10px] text-white/40 hover:text-emerald-400 transition-colors"
+                className="flex items-center gap-1 py-1 text-[11px] font-medium text-white/45 hover:text-emerald-400 transition-colors"
               >
                 <Reply className="w-3 h-3" /> Reply
               </button>
               {directReplies.length > 0 && (
                 <button
                   onClick={() => setShowReplies(!showReplies)}
-                  className="flex items-center gap-1 text-[10px] text-white/40 hover:text-white/60 transition-colors"
+                  className="flex items-center gap-1 py-1 text-[11px] font-medium text-emerald-300/70 hover:text-emerald-300 transition-colors"
                 >
                   {showReplies ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
                   {directReplies.length} {directReplies.length === 1 ? "reply" : "replies"}
@@ -265,7 +258,7 @@ const CommentCard = ({
 
           {/* Nested replies */}
           {showReplies && directReplies.length > 0 && (
-            <div className="mt-2 space-y-2">
+            <div className={`mt-2 space-y-3 ${depth === 0 ? "border-l border-white/10 pl-3 -ml-[1px]" : ""}`}>
               {directReplies.map(reply => (
                 <CommentCard
                   key={reply.id}
@@ -289,7 +282,7 @@ const CommentCard = ({
 
           {/* Reply input — always below nested replies */}
           {replying && (
-            <div className="flex gap-2 mt-2 items-end ml-1">
+            <div className="flex gap-1.5 mt-2 items-end">
               <EmojiPicker
                 onSelect={(emoji) => setReplyContent(prev => prev + emoji)}
                 className="p-1 shrink-0"
@@ -310,8 +303,8 @@ const CommentCard = ({
                 autoFocus
                 placeholder="Write a reply..."
                 rows={1}
-                className="flex-1 min-w-0 rounded-xl bg-white/5 border border-white/10 px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-emerald-500/40 resize-none overflow-hidden"
-                style={{ minHeight: "28px" }}
+                className="flex-1 min-w-0 rounded-xl bg-white/5 border border-white/10 px-3 py-1.5 text-base sm:text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-emerald-500/40 resize-none overflow-hidden"
+                style={{ minHeight: "32px" }}
               />
               <button
                 onClick={handleReplySubmit}
