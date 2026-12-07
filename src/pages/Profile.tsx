@@ -442,7 +442,7 @@ const Profile = () => {
               {userPosts.filter(p => p.id !== pinnedPostId).map((post) => (
                 <div
                   key={post.id}
-                  className="p-4 rounded-2xl backdrop-blur-xl border border-white/10"
+                  className="p-4 rounded-2xl border border-white/10"
                   style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%)" }}
                 >
                   <p className="text-foreground/90 text-sm whitespace-pre-wrap break-words">{post.content}</p>

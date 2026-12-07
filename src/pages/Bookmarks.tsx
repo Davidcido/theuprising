@@ -63,16 +63,15 @@ const Bookmarks = () => {
             <p className="text-sm">Bookmark posts from the community to find them here</p>
           </div>
         ) : (
-          <AnimatePresence mode="popLayout">
+          <AnimatePresence initial={false}>
             <div className="space-y-3">
               {posts.map(post => (
                 <motion.div
                   key={post.id}
-                  layout
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95 }}
-                  className="p-4 rounded-2xl backdrop-blur-xl border border-white/10"
+                  className="p-4 rounded-2xl border border-white/10"
                   style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%)" }}
                 >
                   <div className="flex items-center justify-between mb-2">
