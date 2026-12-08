@@ -23,6 +23,12 @@ type Props = {
   isSelected?: boolean;
   onSelect?: () => void;
   onLongPressSelect?: () => void;
+  /** Show the sender avatar beside an incoming bubble (last in a group). */
+  avatar?: React.ReactNode;
+  /** Reserve avatar space without drawing it (inside a group). */
+  avatarSpacer?: boolean;
+  groupedWithPrev?: boolean;
+  groupedWithNext?: boolean;
 };
 
 const EDIT_WINDOW_MS = 15 * 60 * 1000;
@@ -136,7 +142,7 @@ const ChatVideoPlayer = ({ url }: { url: string }) => {
   );
 };
 
-const ChatBubble = ({ msg, isMine, replyMessage, onSwipeReply, onScrollToMessage, onEditMessage, onDeleteForMe, onDeleteForEveryone, onReact, reactions = [], selectionMode, isSelected, onSelect, onLongPressSelect }: Props) => {
+const ChatBubble = ({ msg, isMine, replyMessage, onSwipeReply, onScrollToMessage, onEditMessage, onDeleteForMe, onDeleteForEveryone, onReact, reactions = [], selectionMode, isSelected, onSelect, onLongPressSelect, avatar, avatarSpacer, groupedWithPrev, groupedWithNext }: Props) => {
   const msgAny = msg as any;
   const touchStartX = useRef(0);
   const dragStartX = useRef(0);
@@ -342,13 +348,17 @@ const ChatBubble = ({ msg, isMine, replyMessage, onSwipeReply, onScrollToMessage
           <CornerDownRight className="w-4 h-4" />
         </div>
       )}
-      <div className="flex flex-col">
+      {!isMine && (avatar || avatarSpacer) && (
+        <div className="w-8 shrink-0 mr-2 self-end">{avatar}</div>
+      )}
+      <div className={`flex flex-col max-w-[80%] sm:max-w-[70%] ${isMine ? "items-end" : "items-start"}`}>
         <div
-          className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm relative ${
+          className={`px-3.5 py-2 rounded-[20px] text-[15px] leading-relaxed relative shadow-[0_2px_10px_-4px_rgba(0,0,0,0.45)] ${
             isMine
-              ? "bg-emerald-600/40 text-white rounded-br-md ml-auto"
-              : "bg-white/10 text-foreground rounded-bl-md"
+              ? `text-white ${groupedWithNext ? "rounded-br-md" : "rounded-br-[6px]"} ${groupedWithPrev ? "rounded-tr-md" : ""}`
+              : `bg-white/[0.08] border border-white/[0.08] text-foreground ${groupedWithNext ? "rounded-bl-md" : "rounded-bl-[6px]"} ${groupedWithPrev ? "rounded-tl-md" : ""}`
           }`}
+          style={isMine ? { background: "linear-gradient(135deg, hsl(152 52% 34%), hsl(152 60% 24%))" } : undefined}
         >
           {/* Context menu with quick reactions */}
           {showMenu && (
@@ -516,12 +526,12 @@ const ChatBubble = ({ msg, isMine, replyMessage, onSwipeReply, onScrollToMessage
               <span className={`text-[10px] italic ${isMine ? "text-white/30" : "text-muted-foreground/50"}`}>(edited)</span>
             )}
             <p className={`text-[10px] ${isMine ? "text-white/40" : "text-muted-foreground/60"}`}>
-              {formatDistanceToNow(new Date(msg.created_at), { addSuffix: true })}
+              {new Date(msg.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
             </p>
             {isMine && (
               msg.read
-                ? <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
-                : <Check className="w-3.5 h-3.5 text-white/30" />
+                ? <CheckCheck className="w-3.5 h-3.5 text-amber-300" aria-label="Read" />
+                : <Check className="w-3.5 h-3.5 text-white/50" aria-label="Delivered" />
             )}
           </div>
         </div>

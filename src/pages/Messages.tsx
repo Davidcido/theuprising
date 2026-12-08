@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Send, ArrowLeft, Mail, Image, Phone, Video, Flag, Ban, X, Check, Pencil, Copy, CheckSquare, Loader2 } from "lucide-react";
+import { Send, ArrowLeft, Mail, Image, Phone, Video, Flag, Ban, X, MoreVertical, User, Paperclip, MessageCircleHeart, Check, Pencil, Copy, CheckSquare, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthReady } from "@/hooks/useAuthReady";
 import UserAvatar from "@/components/UserAvatar";
@@ -10,7 +10,8 @@ import { useMessageReactions } from "@/hooks/useMessageReactions";
 import { useGlobalCalls } from "@/hooks/useGlobalCalls";
 import { useBlocks } from "@/hooks/useBlocks";
 import { useTypingIndicator } from "@/hooks/useTypingIndicator";
-import { formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow, isSameDay, isToday, isYesterday, format } from "date-fns";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import CallOverlay from "@/components/calls/CallOverlay";
@@ -61,9 +62,65 @@ const Messages = () => {
       .then(({ data }) => { if (data) setDisplayName(data.display_name || undefined); });
   }, [userId]);
 
+  // ---- Rendering window + scroll management ----
+  const PAGE = 40;
+  const [visibleCount, setVisibleCount] = useState(PAGE);
+  const prevLenRef = useRef(0);
+  const initialScrollDoneRef = useRef(false);
+  const anchorRef = useRef<number | null>(null);
+  const [showJump, setShowJump] = useState(false);
+
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    setVisibleCount(PAGE);
+    prevLenRef.current = 0;
+    initialScrollDoneRef.current = false;
+  }, [conversationId]);
+
+  const isNearBottom = () =>
+    window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
+
+  useEffect(() => {
+    const onScroll = () => setShowJump(!isNearBottom());
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Keep the reading position when older messages are revealed
+  useLayoutEffect(() => {
+    if (anchorRef.current !== null) {
+      const diff = document.documentElement.scrollHeight - anchorRef.current;
+      window.scrollBy(0, diff);
+      anchorRef.current = null;
+    }
+  }, [visibleCount]);
+
+  const wasNearBottomRef = useRef(true);
+  // Capture "near bottom" before new messages render
+  if (messages.length !== prevLenRef.current && typeof window !== "undefined") {
+    wasNearBottomRef.current = isNearBottom();
+  }
+
+  useLayoutEffect(() => {
+    if (msgsLoading) return;
+    const prev = prevLenRef.current;
+    prevLenRef.current = messages.length;
+    if (!initialScrollDoneRef.current) {
+      initialScrollDoneRef.current = true;
+      messagesEndRef.current?.scrollIntoView({ block: "end" });
+      return;
+    }
+    if (messages.length > prev) {
+      const last = messages[messages.length - 1];
+      if (wasNearBottomRef.current || last?.sender_id === userId) {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      }
+    }
+  }, [messages, msgsLoading, userId]);
+
+  const loadOlder = () => {
+    anchorRef.current = document.documentElement.scrollHeight;
+    setVisibleCount((c) => c + PAGE);
+  };
 
   // Build a map of messages by id for reply lookups
   const messagesMap = useMemo(() => {
@@ -351,7 +408,13 @@ const Messages = () => {
 
   // Chat view
   return (
-    <div className="min-h-screen flex flex-col">
+    <div
+      className="min-h-screen flex flex-col"
+      style={{
+        background:
+          "radial-gradient(ellipse 80% 50% at 50% 0%, rgba(46,139,87,0.14), transparent 70%), radial-gradient(ellipse 60% 40% at 100% 100%, rgba(212,175,55,0.06), transparent 70%), linear-gradient(180deg, #0B1F15 0%, #0A1A12 100%)",
+      }}
+    >
       {callState !== "idle" && callState !== "ringing" && (
         <CallOverlay
           callState={callState}
@@ -385,8 +448,8 @@ const Messages = () => {
       {/* Header */}
       {!selectionMode && (
         <div
-          className="sticky top-16 z-40 border-b border-white/10 backdrop-blur-xl px-4 py-3 flex items-center gap-3"
-          style={{ background: "rgba(15, 81, 50, 0.6)" }}
+          className="sticky top-16 z-40 border-b border-white/[0.06] px-3 sm:px-4 py-2.5 flex items-center gap-2 sm:gap-3"
+          style={{ background: "rgba(10, 30, 20, 0.94)" }}
         >
           <Button size="sm" variant="ghost" onClick={() => navigate("/messages")} className="text-white/60 hover:text-white">
             <ArrowLeft className="w-4 h-4" />
@@ -406,8 +469,10 @@ const Messages = () => {
             >
               {currentConv?.other_user?.display_name || "User"}
             </span>
-            <span className="text-[10px] text-white/40">
-              {currentConv?.other_user?.online_status === "online"
+            <span className={`text-[11px] ${isOtherTyping ? "text-amber-300" : currentConv?.other_user?.online_status === "online" ? "text-emerald-400" : "text-white/45"}`}>
+              {isOtherTyping
+                ? "typing…"
+                : currentConv?.other_user?.online_status === "online"
                 ? "Online"
                 : currentConv?.other_user && (currentConv.other_user as any).last_seen_at
                   ? `Last seen ${formatDistanceToNow(new Date((currentConv.other_user as any).last_seen_at), { addSuffix: true })}`
@@ -422,15 +487,22 @@ const Messages = () => {
               <Video className="w-4 h-4" />
             </Button>
             {otherUserId && (
-              <div className="relative group">
-                <Button size="sm" variant="ghost" className="text-white/60 hover:text-white">
-                  <Flag className="w-4 h-4" />
-                </Button>
-                <div className="absolute right-0 top-full mt-1 hidden group-hover:block bg-[#0F5132] border border-white/15 rounded-xl shadow-xl overflow-hidden min-w-[160px] z-50">
-                  <button onClick={() => reportUser(otherUserId)} className="flex items-center gap-2 w-full px-4 py-2.5 text-xs text-yellow-400 hover:bg-white/10 transition-colors">
-                    <Flag className="w-3.5 h-3.5" /> Report User
-                  </button>
-                  <button
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="ghost" className="text-white/60 hover:text-white" aria-label="Conversation options">
+                    <MoreVertical className="w-4 h-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-[180px]">
+                  <DropdownMenuItem onClick={() => navigate(`/profile/${otherUserId}`)}>
+                    <User className="w-4 h-4 mr-2" /> View profile
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => reportUser(otherUserId)} className="text-yellow-500">
+                    <Flag className="w-4 h-4 mr-2" /> Report user
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className={isOtherBlocked ? "text-emerald-500" : "text-red-500"}
                     onClick={async () => {
                       if (isOtherBlocked) {
                         await unblockUser(otherUserId);
@@ -440,12 +512,11 @@ const Messages = () => {
                         toast({ title: "User blocked", description: "They can no longer message or follow you." });
                       }
                     }}
-                    className={`flex items-center gap-2 w-full px-4 py-2.5 text-xs ${isOtherBlocked ? "text-emerald-400" : "text-red-400"} hover:bg-white/10 transition-colors`}
                   >
-                    <Ban className="w-3.5 h-3.5" /> {isOtherBlocked ? "Unblock User" : "Block User"}
-                  </button>
-                </div>
-              </div>
+                    <Ban className="w-4 h-4 mr-2" /> {isOtherBlocked ? "Unblock user" : "Block user"}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
           </div>
         </div>
@@ -458,62 +529,150 @@ const Messages = () => {
       )}
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+      <div className="flex-1 px-3 sm:px-4 py-4">
+        <div className="max-w-3xl mx-auto">
         {msgsLoading ? (
           <div className="flex justify-center py-12">
             <div className="animate-spin h-8 w-8 border-4 border-emerald-400 border-t-transparent rounded-full" />
           </div>
         ) : messages.length === 0 ? (
-          <div className="text-center py-16 text-muted-foreground text-sm">
-            Start the conversation 💚
+          <div className="flex flex-col items-center text-center py-20 px-6">
+            <div className="relative mb-5">
+              <UserAvatar
+                displayName={currentConv?.other_user?.display_name}
+                avatarUrl={currentConv?.other_user?.avatar_url}
+                size="lg"
+              />
+              <span className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full flex items-center justify-center border border-amber-300/30" style={{ background: "#0F2E1F" }}>
+                <MessageCircleHeart className="w-4 h-4 text-amber-300" />
+              </span>
+            </div>
+            <p className="text-lg font-display font-semibold text-foreground">
+              Say hello to {currentConv?.other_user?.display_name || "your friend"}
+            </p>
+            <p className="text-sm text-muted-foreground mt-1.5 max-w-xs">
+              Every friendship in the Uprising starts with one message. Share a thought, a win, or a simple hello.
+            </p>
+            <div className="flex flex-wrap justify-center gap-2 mt-5">
+              {["Hey 👋", "How are you doing today?", "Proud of you 💚"].map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setNewMessage(t)}
+                  className="px-3.5 py-1.5 rounded-full text-sm text-white/80 border border-white/10 bg-white/[0.05] hover:bg-white/[0.1] transition-colors"
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
-          messages.map((msg) => {
-            const msgAny = msg as any;
-            // Render system/call messages differently
-            if (msgAny.attachment_type === "system") {
-              return <CallSystemMessage key={msg.id} content={msg.content} createdAt={msg.created_at} />;
-            }
-            const replyMsg = msgAny.reply_to_message_id ? messagesMap[msgAny.reply_to_message_id] || null : null;
-            return (
-              <ChatBubble
-                key={msg.id}
-                msg={msg}
-                isMine={msg.sender_id === userId}
-                replyMessage={replyMsg}
-                onSwipeReply={(m) => { if (!selectionMode) setReplyTo(m); }}
-                onScrollToMessage={scrollToMessage}
-                onEditMessage={handleEditMessage}
-                onDeleteForMe={handleDeleteForMe}
-                onDeleteForEveryone={handleDeleteForEveryone}
-                onReact={toggleReaction}
-                reactions={getGroupedReactions(msg.id)}
-                selectionMode={selectionMode}
-                isSelected={selectedMsgIds.has(msg.id)}
-                onSelect={() => selectionMode ? toggleSelectMsg(msg.id) : undefined}
-                onLongPressSelect={() => enterSelectionMode(msg.id)}
-              />
-            );
-          })
+          <>
+            {messages.length > visibleCount && (
+              <div className="flex justify-center pb-3">
+                <button onClick={loadOlder} className="px-4 py-1.5 rounded-full text-xs text-white/70 border border-white/10 bg-white/[0.05] hover:bg-white/[0.1] transition-colors">
+                  Load earlier messages
+                </button>
+              </div>
+            )}
+            {(() => {
+              const start = Math.max(0, messages.length - visibleCount);
+              const slice = messages.slice(start);
+              const other = currentConv?.other_user;
+              const nodes: React.ReactNode[] = [];
+              const sameGroup = (a?: DirectMessage, b?: DirectMessage) =>
+                !!a && !!b &&
+                (a as any).attachment_type !== "system" && (b as any).attachment_type !== "system" &&
+                a.sender_id === b.sender_id &&
+                isSameDay(new Date(a.created_at), new Date(b.created_at)) &&
+                Math.abs(new Date(b.created_at).getTime() - new Date(a.created_at).getTime()) < 5 * 60 * 1000;
+              slice.forEach((msg, i) => {
+                const prevMsg = i > 0 ? slice[i - 1] : (start > 0 ? messages[start - 1] : undefined);
+                const nextMsg = slice[i + 1];
+                const d = new Date(msg.created_at);
+                if (!prevMsg || !isSameDay(new Date(prevMsg.created_at), d)) {
+                  nodes.push(
+                    <div key={`day-${msg.id}`} className="flex items-center gap-3 my-5">
+                      <div className="flex-1 h-px bg-gradient-to-r from-transparent to-white/10" />
+                      <span className="text-[11px] uppercase tracking-[0.14em] text-amber-200/70 font-medium">
+                        {isToday(d) ? "Today" : isYesterday(d) ? "Yesterday" : format(d, "EEE, d MMM yyyy")}
+                      </span>
+                      <div className="flex-1 h-px bg-gradient-to-l from-transparent to-white/10" />
+                    </div>
+                  );
+                }
+                const msgAny = msg as any;
+                if (msgAny.attachment_type === "system") {
+                  nodes.push(<CallSystemMessage key={msg.id} content={msg.content} createdAt={msg.created_at} />);
+                  return;
+                }
+                const isMine = msg.sender_id === userId;
+                const withPrev = sameGroup(prevMsg, msg);
+                const withNext = sameGroup(msg, nextMsg);
+                const replyMsg = msgAny.reply_to_message_id ? messagesMap[msgAny.reply_to_message_id] || null : null;
+                nodes.push(
+                  <div key={msg.id} className={withPrev ? "mt-0.5" : "mt-3"}>
+                    <ChatBubble
+                      msg={msg}
+                      isMine={isMine}
+                      replyMessage={replyMsg}
+                      groupedWithPrev={withPrev}
+                      groupedWithNext={withNext}
+                      avatarSpacer={!isMine}
+                      avatar={!isMine && !withNext ? (
+                        <UserAvatar displayName={other?.display_name} avatarUrl={other?.avatar_url} size="sm" />
+                      ) : undefined}
+                      onSwipeReply={(m) => { if (!selectionMode) setReplyTo(m); }}
+                      onScrollToMessage={scrollToMessage}
+                      onEditMessage={handleEditMessage}
+                      onDeleteForMe={handleDeleteForMe}
+                      onDeleteForEveryone={handleDeleteForEveryone}
+                      onReact={toggleReaction}
+                      reactions={getGroupedReactions(msg.id)}
+                      selectionMode={selectionMode}
+                      isSelected={selectedMsgIds.has(msg.id)}
+                      onSelect={() => selectionMode ? toggleSelectMsg(msg.id) : undefined}
+                      onLongPressSelect={() => enterSelectionMode(msg.id)}
+                    />
+                  </div>
+                );
+              });
+              return nodes;
+            })()}
+          </>
         )}
-        <div ref={messagesEndRef} />
+        {isOtherTyping && (
+          <div className="flex items-end gap-2 mt-3">
+            <div className="w-8 shrink-0">
+              <UserAvatar displayName={currentConv?.other_user?.display_name} avatarUrl={currentConv?.other_user?.avatar_url} size="sm" />
+            </div>
+            <div className="px-4 py-3 rounded-[20px] rounded-bl-[6px] bg-white/[0.08] border border-white/[0.08] flex gap-1" aria-label={`${typingUserName || "User"} is typing`}>
+              {[0, 1, 2].map((i) => (
+                <span key={i} className="w-1.5 h-1.5 rounded-full bg-white/60 animate-bounce" style={{ animationDelay: `${i * 150}ms` }} />
+              ))}
+            </div>
+          </div>
+        )}
+        <div ref={messagesEndRef} className="h-1" />
+        </div>
       </div>
 
-      {/* Typing indicator */}
-      {isOtherTyping && (
-        <div className="px-4 py-1.5">
-          <span className="text-xs text-emerald-400/80 italic animate-pulse">
-            {typingUserName || "User"} is typing…
-          </span>
-        </div>
+      {showJump && messages.length > 0 && (
+        <button
+          onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })}
+          className="fixed right-4 bottom-28 z-40 w-10 h-10 rounded-full border border-white/15 shadow-lg flex items-center justify-center text-white/80"
+          style={{ background: "#0F2E1F" }}
+          aria-label="Jump to latest message"
+        >
+          <ArrowLeft className="w-4 h-4 -rotate-90" />
+        </button>
       )}
 
       {/* Input area */}
-      <div className="sticky bottom-0 border-t border-white/10 backdrop-blur-xl px-4 py-3" style={{ background: "rgba(15, 81, 50, 0.8)" }}>
+      <div className="sticky bottom-0 z-30 border-t border-white/[0.06] px-3 sm:px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]" style={{ background: "rgba(10, 30, 20, 0.96)" }}>
         {isOtherBlocked ? (
           <p className="text-center text-xs text-muted-foreground py-2">Unblock this user to send messages</p>
         ) : (
-          <div className="max-w-2xl mx-auto">
+          <div className="max-w-3xl mx-auto">
             {/* Edit mode */}
             {editingMsg ? (
               <div className="flex flex-col gap-2">
@@ -573,21 +732,28 @@ const Messages = () => {
                       {/* Image upload */}
                       <button
                         onClick={() => fileInputRef.current?.click()}
-                        className="p-2.5 rounded-xl bg-white/10 border border-white/15 text-muted-foreground hover:text-foreground hover:bg-white/15 transition-colors shrink-0"
+                        aria-label="Attach photo or video"
+                        className="w-10 h-10 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors shrink-0 flex items-center justify-center"
                       >
-                        <Image className="w-4 h-4" />
+                        <Paperclip className="w-5 h-5" />
                       </button>
-                      <EmojiPicker onSelect={(emoji) => setNewMessage((prev) => prev + emoji)} />
-                      <input
-                        value={newMessage}
-                        onChange={(e) => {
-                          setNewMessage(e.target.value);
-                          if (e.target.value.trim()) sendTyping(displayName);
-                        }}
-                        onKeyDown={handleKeyDown}
-                        placeholder="Type a message..."
-                        className="flex-1 rounded-xl bg-white/10 border border-white/15 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-emerald-500/40"
-                      />
+                      <div className="flex-1 flex items-end gap-1 rounded-[22px] bg-white/[0.07] border border-white/10 focus-within:border-emerald-500/40 pl-1 pr-3 min-h-10">
+                        <EmojiPicker onSelect={(emoji) => setNewMessage((prev) => prev + emoji)} />
+                        <textarea
+                          value={newMessage}
+                          rows={1}
+                          onChange={(e) => {
+                            setNewMessage(e.target.value);
+                            const el = e.target;
+                            el.style.height = "auto";
+                            el.style.height = Math.min(el.scrollHeight, 140) + "px";
+                            if (e.target.value.trim()) sendTyping(displayName);
+                          }}
+                          onKeyDown={handleKeyDown}
+                          placeholder="Message…"
+                          className="flex-1 resize-none bg-transparent py-2 text-base sm:text-[15px] leading-6 text-foreground placeholder:text-muted-foreground/60 focus:outline-none max-h-[140px]"
+                        />
+                      </div>
                     </>
                   )}
 
@@ -602,8 +768,9 @@ const Messages = () => {
                     <button
                       onClick={handleSend}
                       disabled={!newMessage.trim() || sendingText}
-                      className="px-4 py-2.5 rounded-xl text-white font-semibold text-sm disabled:opacity-40 transition-all hover:scale-105 disabled:hover:scale-100"
-                      style={{ background: "linear-gradient(135deg, #2E8B57, #0F5132)" }}
+                      aria-label="Send message"
+                      className="w-10 h-10 rounded-full text-white flex items-center justify-center shrink-0 disabled:opacity-40 transition-transform active:scale-95 shadow-[0_4px_14px_-4px_rgba(46,139,87,0.7)]"
+                      style={{ background: "linear-gradient(135deg, #2E8B57, #155E3A)" }}
                     >
                       {sendingText ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                     </button>
