@@ -59,6 +59,9 @@ class ErrorBoundary extends Component<Props, State> {
             <p className="text-muted-foreground text-sm mb-6">
               An unexpected error occurred. Please try refreshing the page.
             </p>
+            {this.state.error?.message && (
+              <p className="text-xs text-white/50 mb-6 break-words font-mono">{this.state.error.message}</p>
+            )}
             <Button onClick={this.handleReset} variant="outline" className="gap-2">
               <RefreshCw className="w-4 h-4" />
               Try Again
