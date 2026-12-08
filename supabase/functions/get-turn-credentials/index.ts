@@ -1,3 +1,4 @@
+import { getUserId } from "../_shared/requestAuth.ts";
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -9,6 +10,9 @@ Deno.serve(async (req) => {
   }
 
   try {
+    if (!(await getUserId(req))) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
     const apiKey = Deno.env.get('METERED_API_KEY');
     if (!apiKey) {
       return new Response(JSON.stringify({ error: 'METERED_API_KEY not configured' }), {
@@ -33,7 +37,7 @@ Deno.serve(async (req) => {
     });
   } catch (error) {
     console.error('Error fetching TURN credentials:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: 'Could not get call servers' }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

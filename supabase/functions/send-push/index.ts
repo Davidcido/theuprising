@@ -242,7 +242,7 @@ Deno.serve(async (req) => {
         return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
     }
-    if (String(title).length > 120 || String(body).length > 300 || (url && (!String(url).startsWith("/") || String(url).length > 200))) {
+    if (String(title).length > 120 || String(body).length > 300 || (url && (!/^\/(?![\/\\])[A-Za-z0-9\-._~\/?#=&%]*$/.test(String(url)) || String(url).length > 200))) {
       return new Response(JSON.stringify({ error: "Invalid payload" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 

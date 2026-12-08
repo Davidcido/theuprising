@@ -1,3 +1,4 @@
+import { BUILTIN_PERSONAS } from "../_shared/builtinPersonas.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getUserId } from "../_shared/requestAuth.ts";
@@ -318,12 +319,22 @@ serve(async (req) => {
       .filter((m: any) => m && (m.role === "user" || m.role === "assistant"))
       .slice(-40);
     const clip = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\r\n]+/g, " ").slice(0, n) : "");
-    const persona = raw.persona && typeof raw.persona === "object" ? {
-      name: clip(raw.persona.name, 40), role: clip(raw.persona.role, 120), personality: clip(raw.persona.personality, 400),
-      conversation_style: clip(raw.persona.conversation_style, 300), emotional_tone: clip(raw.persona.emotional_tone, 200),
-      interests: clip(raw.persona.interests, 300),
-    } : null;
     const adminDb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    // Persona text is resolved server-side: a built-in companion or the caller's own saved persona. Client-sent persona text is ignored.
+    const personaId = typeof raw.personaId === "string" ? raw.personaId.slice(0, 64) : "";
+    let personaSrc: Record<string, any> | null = null;
+    if (personaId && personaId !== "seren") {
+      personaSrc = BUILTIN_PERSONAS.find((p) => p.id === personaId) || null;
+      if (!personaSrc && /^[0-9a-f-]{36}$/i.test(personaId)) {
+        const { data } = await adminDb.from("ai_personas").select("name, role, personality, conversation_style, emotional_tone, interests").eq("id", personaId).eq("user_id", callerId).maybeSingle();
+        personaSrc = data;
+      }
+    }
+    const persona = personaSrc ? {
+      name: clip(personaSrc.name, 40), role: clip(personaSrc.role, 120), personality: clip(personaSrc.personality, 400),
+      conversation_style: clip(personaSrc.conversation_style, 300), emotional_tone: clip(personaSrc.emotional_tone, 200),
+      interests: clip(personaSrc.interests, 300),
+    } : null;
     const { data: profileRow } = await adminDb.from("profiles").select("real_name").eq("user_id", callerId).maybeSingle();
     const realName = clip(profileRow?.real_name, 60) || null;
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");

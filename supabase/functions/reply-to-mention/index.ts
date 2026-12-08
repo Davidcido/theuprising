@@ -53,7 +53,8 @@ serve(async (req) => {
     if (
       !sourceComment || sourceComment.author_id !== callerId || sourceComment.post_id !== post_id ||
       Date.now() - new Date(sourceComment.created_at).getTime() > 10 * 60 * 1000 ||
-      !new RegExp(`@${String(mentioned_companion).toLowerCase()}\\b`, "i").test(sourceComment.content)
+      typeof mentioned_companion !== "string" || !COMPANIONS[mentioned_companion.toLowerCase()] ||
+      !new RegExp(`@${mentioned_companion.toLowerCase().replace(/[^a-z]/g, "")}\\b`, "i").test(String(sourceComment.content).slice(0, 5000))
     ) {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }

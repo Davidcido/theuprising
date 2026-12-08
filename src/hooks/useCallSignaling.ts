@@ -43,7 +43,8 @@ const fetchTurnServers = async (): Promise<RTCIceServer[]> => {
   }
   try {
     const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-    const res = await fetch(`https://${projectId}.supabase.co/functions/v1/get-turn-credentials`);
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch(`https://${projectId}.supabase.co/functions/v1/get-turn-credentials`, { headers: session ? { Authorization: `Bearer ${session.access_token}` } : {} });
     if (!res.ok) throw new Error("Failed to fetch TURN credentials");
     const data = await res.json();
     if (data.iceServers && data.iceServers.length > 0) {

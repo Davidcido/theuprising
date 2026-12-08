@@ -355,11 +355,11 @@ const Profile = () => {
                 <span className="font-bold text-foreground">{userPosts.length}</span>
                 <span className="text-muted-foreground ml-1">Posts</span>
               </div>
-              <div className="text-center">
+              {isOwnProfile && <div className="text-center">
                 <Eye className="w-3.5 h-3.5 inline mr-1 text-muted-foreground" />
                 <span className="font-bold text-foreground">{totalViews}</span>
                 <span className="text-muted-foreground ml-1">Views</span>
-              </div>
+              </div>}
             </div>
 
             {/* Profile views dashboard (owner only) */}

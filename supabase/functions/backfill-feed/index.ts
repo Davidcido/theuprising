@@ -1,3 +1,4 @@
+import { isInternalJob } from "../_shared/requestAuth.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const corsHeaders = {
@@ -11,15 +12,19 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  if (!(await isInternalJob(req))) {
+    return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
+
   try {
     let days = 30;
     try {
       const body = await req.json();
-      days = body.days || 30;
+      days = Math.min(Math.max(Number(body.days) || 30, 1), 30);
     } catch {}
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
     const today = new Date();
     const results: { date: string; status: string }[] = [];
@@ -35,7 +40,7 @@ serve(async (req) => {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${anonKey}`,
+            Authorization: `Bearer ${serviceKey}`,
           },
           body: JSON.stringify({ date: dateStr }),
         });

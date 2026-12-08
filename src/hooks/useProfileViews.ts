@@ -7,11 +7,11 @@ export const useProfileViews = (profileUserId?: string, currentUserId?: string) 
   const [recentViewers, setRecentViewers] = useState<{ user_id: string; display_name: string | null; avatar_url: string | null; viewed_at: string }[]>([]);
 
   const trackView = useCallback(async () => {
-    if (!profileUserId || profileUserId === currentUserId) return;
+    if (!profileUserId || !currentUserId || profileUserId === currentUserId) return;
     const sessionId = localStorage.getItem("uprising_session_id") || "anon";
     await supabase.from("profile_views").insert({
       profile_user_id: profileUserId,
-      viewer_id: currentUserId || null,
+      viewer_id: currentUserId,
       viewer_session_id: sessionId,
     });
   }, [profileUserId, currentUserId]);
