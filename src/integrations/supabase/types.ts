@@ -1417,6 +1417,7 @@ export type Database = {
         Args: { post_id_input: string }
         Returns: undefined
       }
+      viewer_blocked_by: { Args: { _owner: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
