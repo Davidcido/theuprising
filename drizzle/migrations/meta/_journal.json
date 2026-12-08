@@ -29,6 +29,13 @@
       "when": 1796735573285,
       "tag": "0003_tighten_views_likes_notifications_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796735814804,
+      "tag": "0004_protect_direct_message_edits",
+      "breakpoints": true
     }
   ]
 }

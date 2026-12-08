@@ -1,3 +1,4 @@
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -282,9 +283,14 @@ const Messages = () => {
     toast({ title: "Message hidden from your view" });
   };
 
-  const handleDeleteForEveryone = async (msg: DirectMessage) => {
+  const [unsendTarget, setUnsendTarget] = useState<DirectMessage | null>(null);
+  const handleDeleteForEveryone = (msg: DirectMessage) => setUnsendTarget(msg);
+  const confirmUnsend = async () => {
+    const msg = unsendTarget;
+    setUnsendTarget(null);
+    if (!msg) return;
     await deleteForEveryone(msg.id);
-    toast({ title: "Message deleted for everyone" });
+    toast({ title: "Message unsent" });
   };
 
   const reportUser = async (targetId: string) => {
@@ -325,7 +331,7 @@ const Messages = () => {
       .map((m) => {
         const senderName = m.sender_id === userId ? "You" : (currentConv?.other_user?.display_name || "User");
         const anyM = m as any;
-        if (anyM.deleted_for_everyone) return `${senderName}: [deleted]`;
+        if (anyM.deleted_for_everyone) return `${senderName}: [unsent]`;
         return `${senderName}: ${m.content}`;
       });
     try {
@@ -415,6 +421,18 @@ const Messages = () => {
           "radial-gradient(ellipse 80% 50% at 50% 0%, rgba(46,139,87,0.14), transparent 70%), radial-gradient(ellipse 60% 40% at 100% 100%, rgba(212,175,55,0.06), transparent 70%), linear-gradient(180deg, #0B1F15 0%, #0A1A12 100%)",
       }}
     >
+      <AlertDialog open={!!unsendTarget} onOpenChange={(o) => { if (!o) setUnsendTarget(null); }}>
+        <AlertDialogContent className="bg-[#0F2E1F] border-white/10">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Unsend this message?</AlertDialogTitle>
+            <AlertDialogDescription>It will be removed for both of you. This can't be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmUnsend} className="bg-red-600 hover:bg-red-700">Unsend</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {callState !== "idle" && callState !== "ringing" && (
         <CallOverlay
           callState={callState}
@@ -689,7 +707,7 @@ const Messages = () => {
                     onChange={(e) => setEditText(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSaveEdit(); } }}
                     autoFocus
-                    className="flex-1 rounded-xl bg-white/10 border border-emerald-500/40 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-emerald-500/40"
+                    className="flex-1 rounded-xl bg-white/10 border border-emerald-500/40 px-4 py-2.5 text-base md:text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-emerald-500/40"
                   />
                   <button
                     onClick={handleSaveEdit}
@@ -697,9 +715,10 @@ const Messages = () => {
                     className="px-4 py-2.5 rounded-xl text-white font-semibold text-sm disabled:opacity-40 transition-all hover:scale-105"
                     style={{ background: "linear-gradient(135deg, #2E8B57, #0F5132)" }}
                   >
-                    <Check className="w-4 h-4" />
+                    Save
                   </button>
                 </div>
+                <button onClick={() => { setEditingMsg(null); setEditText(""); }} className="self-start text-xs text-white/60 hover:text-white px-1">Cancel</button>
               </div>
             ) : (
               <>

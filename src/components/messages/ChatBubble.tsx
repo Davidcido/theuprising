@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { Volume2, VolumeX, Maximize } from "lucide-react";
-import { Play, Pause, CornerDownRight, Pencil, Trash2, EyeOff, SmilePlus, Check, CheckCheck } from "lucide-react";
+import { Play, Pause, CornerDownRight, Pencil, Trash2, EyeOff, SmilePlus, Check, CheckCheck, Copy, Reply, MoreVertical, ListChecks } from "lucide-react";
+import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EmojiPicker as FrimoussePicker } from "frimousse";
 import type { DirectMessage } from "@/hooks/useConversations";
@@ -183,7 +184,8 @@ const ChatBubble = ({ msg, isMine, replyMessage, onSwipeReply, onScrollToMessage
     if (selectionMode) return;
     if (!isDeletedForEveryone) {
       longPressRef.current = setTimeout(() => {
-        onLongPressSelect ? onLongPressSelect() : setShowMenu(true);
+        if (navigator.vibrate) navigator.vibrate(10);
+        setShowMenu(true);
       }, 500);
     }
   };
@@ -322,9 +324,9 @@ const ChatBubble = ({ msg, isMine, replyMessage, onSwipeReply, onScrollToMessage
         <div className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm italic ${
           isMine ? "bg-emerald-600/20 text-white/40 rounded-br-md" : "bg-white/5 text-white/40 rounded-bl-md"
         }`}>
-          <p>🚫 This message was deleted</p>
+          <p>{isMine ? "You unsent this message" : "This message was unsent"}</p>
           <p className={`text-[10px] mt-1 ${isMine ? "text-white/20" : "text-muted-foreground/40"}`}>
-            {formatDistanceToNow(new Date(msg.created_at), { addSuffix: true })}
+            {new Date(msg.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
           </p>
         </div>
       </div>
@@ -333,7 +335,7 @@ const ChatBubble = ({ msg, isMine, replyMessage, onSwipeReply, onScrollToMessage
 
   return (
     <div
-      className={`flex ${isMine ? "justify-end" : "justify-start"} select-none relative ${selectionMode ? "cursor-pointer" : ""} ${isSelected ? "bg-emerald-500/10 rounded-xl -mx-2 px-2 py-1" : ""}`}
+      className={`group flex ${isMine ? "justify-end" : "justify-start"} select-none relative ${selectionMode ? "cursor-pointer" : ""} ${isSelected ? "bg-emerald-500/10 rounded-xl -mx-2 px-2 py-1" : ""}`}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -351,9 +353,20 @@ const ChatBubble = ({ msg, isMine, replyMessage, onSwipeReply, onScrollToMessage
       {!isMine && (avatar || avatarSpacer) && (
         <div className="w-8 shrink-0 mr-2 self-end">{avatar}</div>
       )}
-      <div className={`flex flex-col max-w-[80%] sm:max-w-[70%] ${isMine ? "items-end" : "items-start"}`}>
+      {isMine && !selectionMode && (
+        <button
+          type="button"
+          aria-label="Message options"
+          onClick={(e) => { e.stopPropagation(); setShowMenu((v) => !v); }}
+          onMouseDown={(e) => e.stopPropagation()}
+          className="self-center mr-1 w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-white/40 hover:text-white hover:bg-white/10 opacity-60 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+        >
+          <MoreVertical className="w-4 h-4" />
+        </button>
+      )}
+      <div className={`flex flex-col max-w-[80%] sm:max-w-[70%] min-w-0 ${isMine ? "items-end" : "items-start"}`}>
         <div
-          className={`px-3.5 py-2 rounded-[20px] text-[15px] leading-relaxed relative shadow-[0_2px_10px_-4px_rgba(0,0,0,0.45)] ${
+          className={`min-w-[84px] px-3.5 py-2 rounded-[20px] text-[15px] leading-relaxed relative shadow-[0_2px_10px_-4px_rgba(0,0,0,0.45)] ${
             isMine
               ? `text-white ${groupedWithNext ? "rounded-br-md" : "rounded-br-[6px]"} ${groupedWithPrev ? "rounded-tr-md" : ""}`
               : `bg-white/[0.08] border border-white/[0.08] text-foreground ${groupedWithNext ? "rounded-bl-md" : "rounded-bl-[6px]"} ${groupedWithPrev ? "rounded-tl-md" : ""}`
@@ -364,7 +377,9 @@ const ChatBubble = ({ msg, isMine, replyMessage, onSwipeReply, onScrollToMessage
           {showMenu && (
             <div
               ref={menuRef}
-              className="absolute z-50 bottom-full mb-1 right-0 bg-[#0F5132] border border-white/15 rounded-xl shadow-xl overflow-hidden min-w-[200px]"
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              className={`absolute z-50 bottom-full mb-1 ${isMine ? "right-0" : "left-0"} bg-[#0F5132] border border-white/15 rounded-xl shadow-xl overflow-hidden min-w-[220px] animate-in fade-in zoom-in-95 duration-150`}
             >
               {/* Quick reaction bar */}
               <div className="flex items-center gap-1 px-3 py-2 border-b border-white/10">
@@ -429,26 +444,32 @@ const ChatBubble = ({ msg, isMine, replyMessage, onSwipeReply, onScrollToMessage
               </div>
 
               {/* Action items */}
-              {canEdit && (
-                <button
-                  onClick={() => { setShowMenu(false); onEditMessage?.(msg); }}
-                  className="flex items-center gap-2 w-full px-4 py-2.5 text-xs text-white/80 hover:bg-white/10 transition-colors"
-                >
-                  <Pencil className="w-3.5 h-3.5" /> Edit message
+              {!isMine && (
+                <button onClick={() => { setShowMenu(false); onSwipeReply(msg); }} className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-white/85 hover:bg-white/10 transition-colors">
+                  <Reply className="w-4 h-4" /> Reply
                 </button>
               )}
-              <button
-                onClick={() => { setShowMenu(false); onDeleteForMe?.(msg); }}
-                className="flex items-center gap-2 w-full px-4 py-2.5 text-xs text-yellow-400 hover:bg-white/10 transition-colors"
-              >
-                <EyeOff className="w-3.5 h-3.5" /> Delete for me
+              {canEdit && (
+                <button onClick={() => { setShowMenu(false); onEditMessage?.(msg); }} className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-white/85 hover:bg-white/10 transition-colors">
+                  <Pencil className="w-4 h-4" /> Edit message
+                </button>
+              )}
+              {msg.content && !(msgAny.attachment_url && /^(📷 Image|🎤 Voice note|🎬 Video)$/.test(msg.content)) && (
+                <button onClick={async () => { setShowMenu(false); try { await navigator.clipboard.writeText(msg.content); toast.success("Message copied"); } catch { toast.error("Couldn't copy"); } }} className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-white/85 hover:bg-white/10 transition-colors">
+                  <Copy className="w-4 h-4" /> Copy message
+                </button>
+              )}
+              {onLongPressSelect && (
+                <button onClick={() => { setShowMenu(false); onLongPressSelect(); }} className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-white/85 hover:bg-white/10 transition-colors">
+                  <ListChecks className="w-4 h-4" /> Select messages
+                </button>
+              )}
+              <button onClick={() => { setShowMenu(false); onDeleteForMe?.(msg); }} className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-white/85 hover:bg-white/10 transition-colors text-yellow-300">
+                <EyeOff className="w-4 h-4" /> Delete for me
               </button>
               {isMine && (
-                <button
-                  onClick={() => { setShowMenu(false); onDeleteForEveryone?.(msg); }}
-                  className="flex items-center gap-2 w-full px-4 py-2.5 text-xs text-red-400 hover:bg-white/10 transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Delete for everyone
+                <button onClick={() => { setShowMenu(false); onDeleteForEveryone?.(msg); }} className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-white/85 hover:bg-white/10 transition-colors text-red-400">
+                  <Trash2 className="w-4 h-4" /> Unsend message
                 </button>
               )}
             </div>
@@ -521,9 +542,9 @@ const ChatBubble = ({ msg, isMine, replyMessage, onSwipeReply, onScrollToMessage
           {!(msgAny.attachment_url && (msg.content === "📷 Image" || msg.content === "🎤 Voice note" || msg.content === "🎬 Video")) && (
             <p className="whitespace-pre-wrap break-words">{msg.content}</p>
           )}
-          <div className="flex items-center gap-1.5 mt-1 justify-end">
+          <div className="flex items-center gap-1.5 mt-1 justify-end whitespace-nowrap shrink-0">
             {isEdited && (
-              <span className={`text-[10px] italic ${isMine ? "text-white/30" : "text-muted-foreground/50"}`}>(edited)</span>
+              <span className={`text-[10px] italic ${isMine ? "text-white/30" : "text-muted-foreground/50"}`}>Edited</span>
             )}
             <p className={`text-[10px] ${isMine ? "text-white/40" : "text-muted-foreground/60"}`}>
               {new Date(msg.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
@@ -556,6 +577,17 @@ const ChatBubble = ({ msg, isMine, replyMessage, onSwipeReply, onScrollToMessage
           </div>
         )}
       </div>
+      {!isMine && !selectionMode && (
+        <button
+          type="button"
+          aria-label="Message options"
+          onClick={(e) => { e.stopPropagation(); setShowMenu((v) => !v); }}
+          onMouseDown={(e) => e.stopPropagation()}
+          className="self-center ml-1 w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-white/40 hover:text-white hover:bg-white/10 opacity-60 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+        >
+          <MoreVertical className="w-4 h-4" />
+        </button>
+      )}
     </div>
   );
 };
