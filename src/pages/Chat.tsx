@@ -53,7 +53,7 @@ type APIMessage = {
 };
 
 async function streamChat({
-  messages, mode, memories, lifeEvents, userId, memoryEnabled, realName, persona, companionPreferences, onDelta, onDone, onMemorySaved,
+  messages, mode, memories, lifeEvents, userId, memoryEnabled, realName, persona, personaId, companionPreferences, onDelta, onDone, onMemorySaved,
 }: {
   messages: APIMessage[];
   mode?: string;
@@ -63,6 +63,7 @@ async function streamChat({
   memoryEnabled?: boolean;
   realName?: string | null;
   persona?: { name: string; role: string; personality: string; conversation_style: string; emotional_tone: string; interests: string } | null;
+  personaId?: string;
   companionPreferences?: { interaction_style?: string; companion_purposes?: string[] } | null;
   onDelta: (deltaText: string) => void;
   onDone: () => void;
@@ -74,7 +75,7 @@ async function streamChat({
       "Content-Type": "application/json",
       Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token ?? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
     },
-    body: JSON.stringify({ messages, mode, memories, lifeEvents, userId, memoryEnabled, realName, persona, companionPreferences }),
+    body: JSON.stringify({ messages, mode, memories, lifeEvents, userId, memoryEnabled, realName, persona, personaId, companionPreferences }),
   });
 
   if (!resp.ok) {
