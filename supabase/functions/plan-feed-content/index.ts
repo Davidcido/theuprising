@@ -1,3 +1,4 @@
+import { isInternalJob } from "../_shared/requestAuth.ts";
 // Rolling community-feed planner.
 // Plans a natural day of companion activity into feed_content_queue, ahead of time.
 // Bounded per run, single-flight locked, and circuit-broken on AI credit/rate errors.
@@ -197,6 +198,10 @@ const PLAN_SCHEMA = {
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+    if (!(await isInternalJob(req))) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,

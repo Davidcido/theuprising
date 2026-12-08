@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { getUserId } from "../_shared/requestAuth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -38,6 +39,30 @@ serve(async (req) => {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    const callerId = await getUserId(req);
+    if (!callerId || !comment_id) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const { data: sourceComment } = await supabase
+      .from("community_comments")
+      .select("id, post_id, author_id, content, created_at")
+      .eq("id", comment_id)
+      .maybeSingle();
+    if (
+      !sourceComment || sourceComment.author_id !== callerId || sourceComment.post_id !== post_id ||
+      Date.now() - new Date(sourceComment.created_at).getTime() > 10 * 60 * 1000 ||
+      !new RegExp(`@${String(mentioned_companion).toLowerCase()}\\b`, "i").test(sourceComment.content)
+    ) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const { data: alreadyReplied } = await supabase
+      .from("community_comments").select("id").eq("parent_comment_id", parent_comment_id || comment_id)
+      .in("anonymous_name", Object.keys(COMPANIONS).map(k => k.charAt(0).toUpperCase() + k.slice(1)))
+      .gte("created_at", sourceComment.created_at).limit(1);
+    if (alreadyReplied && alreadyReplied.length > 0) {
+      return new Response(JSON.stringify({ message: "Already replied", replied: false }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const companionKey = mentioned_companion.toLowerCase();

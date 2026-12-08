@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { getUserId, isServiceCall } from "../_shared/requestAuth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -223,6 +224,26 @@ Deno.serve(async (req) => {
         JSON.stringify({ error: "user_id, title, and body are required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
+    }
+
+    if (!isServiceCall(req)) {
+      const callerId = await getUserId(req);
+      if (!callerId) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      // A signed-in caller may only push for a notification they just created for this recipient.
+      const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const { data: recent } = await admin
+        .from("notifications").select("id")
+        .eq("user_id", user_id).eq("actor_id", callerId)
+        .gte("created_at", new Date(Date.now() - 2 * 60 * 1000).toISOString())
+        .limit(1);
+      if (!recent || recent.length === 0) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
+    if (String(title).length > 120 || String(body).length > 300 || (url && (!String(url).startsWith("/") || String(url).length > 200))) {
+      return new Response(JSON.stringify({ error: "Invalid payload" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const vapidPublicKey = Deno.env.get("VAPID_PUBLIC_KEY");

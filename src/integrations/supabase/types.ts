@@ -280,6 +280,7 @@ export type Database = {
           created_at: string
           emoji: string
           id: string
+          reactor_user_id: string | null
           session_id: string
         }
         ComputedFields: never
@@ -288,6 +289,7 @@ export type Database = {
           created_at?: string
           emoji: string
           id?: string
+          reactor_user_id?: string | null
           session_id: string
         }
         Update: {
@@ -295,6 +297,7 @@ export type Database = {
           created_at?: string
           emoji?: string
           id?: string
+          reactor_user_id?: string | null
           session_id?: string
         }
         Relationships: [
@@ -455,6 +458,7 @@ export type Database = {
           emoji: string
           id: string
           post_id: string
+          reactor_user_id: string | null
           session_id: string
         }
         ComputedFields: never
@@ -463,6 +467,7 @@ export type Database = {
           emoji: string
           id?: string
           post_id: string
+          reactor_user_id?: string | null
           session_id: string
         }
         Update: {
@@ -470,6 +475,7 @@ export type Database = {
           emoji?: string
           id?: string
           post_id?: string
+          reactor_user_id?: string | null
           session_id?: string
         }
         Relationships: [
@@ -715,6 +721,28 @@ export type Database = {
           },
         ]
       }
+      engagement_counter_events: {
+        Row: {
+          actor_key: string
+          created_at: string
+          kind: string
+          post_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_key: string
+          created_at?: string
+          kind: string
+          post_id: string
+        }
+        Update: {
+          actor_key?: string
+          created_at?: string
+          kind?: string
+          post_id?: string
+        }
+        Relationships: []
+      }
       feed_content_queue: {
         Row: {
           companion_name: string
@@ -857,6 +885,25 @@ export type Database = {
           follower_id?: string
           following_id?: string
           id?: string
+        }
+        Relationships: []
+      }
+      internal_job_tokens: {
+        Row: {
+          created_at: string
+          name: string
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          name: string
+          token: string
+        }
+        Update: {
+          created_at?: string
+          name?: string
+          token?: string
         }
         Relationships: []
       }
